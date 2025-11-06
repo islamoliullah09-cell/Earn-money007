@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Samir MiniApp - EarnSpaceX</title>
+
+  <!-- Tailwind & Telegram -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <!-- আপনার ad network -->
+  <script src='//libtl.com/sdk.js' data-zone='10139746' data-sdk='show_10139746'></script>
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Poppins', sans-serif; background: linear-gradient(135deg,#667eea 0%,#764ba2 100%); min-height:100vh; color:#fff; }
+    .card-3d{transform-style:preserve-3d;perspective:1000px;transition:transform .4s;}
+    .stats-card{background:rgba(255,255,255,0.08);backdrop-filter:blur(8px);border-radius:18px;padding:16px;border:1px solid rgba(255,255,255,0.12);}
+    .btn-3d{background:linear-gradient(145deg,#6a11cb 0%,#2575fc 100%);box-shadow:0 10px 20px rgba(106,17,203,0.25);padding:.6rem 1rem;border-radius:12px;color:#fff;font-weight:600;}
+    .tab{background:rgba(255,255,255,0.08);padding:8px 16px;border-radius:10px;cursor:pointer;}
+    .tab.active{background:rgba(255,255,255,0.14);}
+    .ad-item{background:rgba(255,255,255,0.06);padding:12px;border-radius:12px;text-align:center;cursor:pointer;}
+    .ad-modal{position:fixed;inset:0;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;z-index:1000;}
+    .ad-content{background:#fff;padding:18px;border-radius:16px;max-width:720px;width:95%;color:#071026;}
+    .progress-bar{height:8px;background:rgba(0,0,0,0.08);border-radius:8px;overflow:hidden;}
+    .progress-fill{height:100%;background:linear-gradient(90deg,#6a11cb,#2575fc);width:0%;}
+    .reward-animation{position:fixed;left:50%;top:18%;transform:translateX(-50%);background:rgba(255,255,255,0.95);color:#071026;padding:16px 28px;border-radius:12px;display:none;z-index:1100;box-shadow:0 10px 30px rgba(0,0,0,0.25);}
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:2000;}
+    .modal-admin{background:#071026;padding:18px;border-radius:12px;color:#fff;width:95%;max-width:1000px;}
+    .input{width:100%;padding:10px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);color:#fff;}
+    .small{font-size:0.9rem;color:rgba(255,255,255,0.85);}
+    /* reduce heavy animations for faster load */
+    .coin{display:none;}
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Reward popup -->
+  <div id="rewardAnimation" class="reward-animation">
+    <div style="font-size:28px">🎉</div>
+    <div id="rewardAmount" style="font-weight:700;margin-top:6px">আপনি 0.10 ৳ উপার্জন করেছেন</div>
+  </div>
+
+  <!-- Header -->
+  <header class="p-4 flex items-center relative">
+    <div class="absolute inset-0 bg-gradient-to-r from-purple-700 to-pink-500 opacity-60"></div>
+    <div class="relative z-10 flex items-center space-x-4">
+      <img id="userPhoto" src="https://via.placeholder.com/50" class="w-14 h-14 rounded-full border-2 border-white shadow-lg"/>
+      <div>
+        <h1 id="userName" class="text-xl font-bold">Guest User</h1>
+        <p id="userUsername" class="small">@guest</p>
+      </div>
+    </div>
+    <div class="ml-auto relative z-10 flex items-center space-x-3">
+      <div class="small">Zone: <span id="topZone">10139746</span></div>
+      <button id="menuBtn" class="p-2 rounded-full bg-white bg-opacity-20"><i class="fas fa-bars"></i></button>
+      <button id="adminBtn" class="p-2 rounded-full bg-yellow-400 text-gray-900"><i class="fas fa-user-shield"></i></button>
+    </div>
+  </header>
+
+  <main class="p-4 flex-grow max-w-3xl mx-auto w-full space-y-6 z-10">
+    <!-- Tabs -->
+    <div class="flex space-x-2 overflow-x-auto pb-2">
+      <div class="tab active" data-tab="dashboard"><i class="fas fa-home mr-2"></i> ড্যাশবোর্ড</div>
+      <div class="tab" data-tab="earn"><i class="fas fa-coins mr-2"></i> আয় করুন</div>
+      <div class="tab" data-tab="withdraw"><i class="fas fa-wallet mr-2"></i> উত্তোলন</div>
+      <div class="tab" data-tab="referral"><i class="fas fa-users mr-2"></i> রেফার করুন</div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboard-tab" class="tab-content">
+      <section class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div class="stats-card text-center">
+          <p class="text-sm opacity-80">মোট ব্যালেন্স</p>
+          <p id="balance" class="text-2xl font-bold mt-2">0.00 ৳</p>
+        </div>
+        <div class="stats-card text-center">
+          <p class="text-sm opacity-80">মোট অ্যাড</p>
+          <p id="totalAds" class="text-2xl font-bold mt-2">0</p>
+        </div>
+        <div class="stats-card text-center">
+          <p class="text-sm opacity-80">টাস্ক সম্পন্ন</p>
+          <p id="tasks" class="text-2xl font-bold mt-2">0</p>
+        </div>
+        <div class="stats-card text-center">
+          <p class="text-sm opacity-80">দেখা অ্যাড</p>
+          <p id="adsWatched" class="text-2xl font-bold mt-2">0</p>
+        </div>
+      </section>
+
+      <section class="stats-card mt-6 text-center">
+        <p class="mb-4 text-lg font-semibold">বিজ্ঞাপন দেখে আয় করুন</p>
+        <button id="watchAd" class="btn-3d py-4 px-6 rounded-xl mx-auto flex items-center justify-center">
+          <i class="fas fa-play-circle mr-2 text-xl"></i> 🎥 বিজ্ঞাপন দেখুন
+        </button>
+        <p class="mt-3 text-sm opacity-80">প্রতিটি বিজ্ঞাপন দেখে আপনার দেওয়া মূল্য (Admin-set) অ্যাড হবে</p>
+
+        <div class="ad-grid mt-6" id="adsGrid">
+          <!-- Ads will be injected here -->
+        </div>
+      </section>
+
+      <section class="mt-6">
+        <h2 class="text-white text-xl font-bold mb-4">আমাদের সোশ্যাল মিডিয়া</h2>
+        <div class="grid sm:grid-cols-3 gap-4">
+          <a href="https://t.me/adbdlabbd" target="_blank" class="social-card p-5 text-center">
+            <div class="w-14 h-14 bg-blue-600 rounded-full flex items-center justify-center mb-3"><i class="fab fa-telegram text-2xl"></i></div>
+            <h3 class="font-bold">Join Telegram 1</h3>
+          </a>
+          <a href="https://t.me/appfilethnf" target="_blank" class="social-card p-5 text-center">
+            <div class="w-14 h-14 bg-blue-600 rounded-full flex items-center justify-center mb-3"><i class="fab fa-telegram text-2xl"></i></div>
+            <h3 class="font-bold">Join Telegram 2</h3>
+          </a>
+          <a href="https://www.youtube.com/@sketchware_builder" target="_blank" class="social-card p-5 text-center">
+            <div class="w-14 h-14 bg-red-600 rounded-full flex items-center justify-center mb-3"><i class="fab fa-youtube text-2xl"></i></div>
+            <h3 class="font-bold">Subscribe YouTube</h3>
+          </a>
+        </div>
+      </section>
+    </div>
+
+    <!-- Earn Tab -->
+    <div id="earn-tab" class="tab-content hidden">
+      <div class="stats-card p-6">
+        <h2 class="text-xl font-bold mb-4">আয় করার উপায়</h2>
+        <div class="space-y-4">
+          <div class="flex items-center p-4 bg-white bg-opacity-6 rounded-xl">
+            <div class="w-12 h-12 rounded-full flex items-center justify-center mr-4">
+              <i class="fas fa-ad text-white"></i>
+            </div>
+            <div class="flex-grow">
+              <h3 class="font-bold">বিজ্ঞাপন দেখুন</h3>
+              <p class="text-sm opacity-80">প্রতিটি বিজ্ঞাপন দেখে উপার্জন করুন</p>
+            </div>
+            <button class="btn-3d watch-ad-btn">শুরু করুন</button>
+          </div>
+          <!-- other tasks preserved -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Withdraw Tab -->
+    <div id="withdraw-tab" class="tab-content hidden">
+      <div class="stats-card p-6">
+        <h2 class="text-xl font-bold mb-4">ব্যালেন্স উত্তোলন</h2>
+        <div class="mb-6 p-4 bg-white bg-opacity-6 rounded-xl text-center">
+          <p class="text-sm opacity-80">বর্তমান ব্যালেন্স</p>
+          <p id="withdrawBalance" class="text-3xl font-bold my-2">0.00 ৳</p>
+          <p class="text-xs opacity-70">ন্যূনতম উত্তোলন: ১০.০০ ৳</p>
+        </div>
+        <div>
+          <label class="small">উত্তোলন পরিমাণ</label>
+          <input id="withdrawAmount" type="number" min="10" step="0.01" class="input mb-3" placeholder="১০.০০ ৳">
+          <label class="small">পদ্ধতি</label>
+          <select id="withdrawMethod" class="input mb-3">
+            <option value="bkash">বিকাশ</option>
+            <option value="nogod">নগদ</option>
+            <option value="bank">ব্যাংক</option>
+          </select>
+          <button id="requestWithdraw" class="withdraw-btn w-full py-3 rounded-xl">উত্তোলনের অনুরোধ করুন</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Referral Tab -->
+    <div id="referral-tab" class="tab-content hidden">
+      <div class="stats-card p-6">
+        <h2 class="text-xl font-bold mb-4">বন্ধুদের আমন্ত্রণ করুন</h2>
+        <div class="referral-code flex items-center justify-between">
+          <span id="referralLink">https://t.me/earnspacex_bot?start=ref12345</span>
+          <button id="copyLink" class="bg-white bg-opacity-20 p-2 rounded-lg"><i class="fas fa-copy"></i></button>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mt-4 text-center">
+          <div class="p-3 bg-white bg-opacity-6 rounded-lg">
+            <p id="totalReferrals" class="text-2xl font-bold">0</p><p class="small">মোট রেফারেল</p>
+          </div>
+          <div class="p-3 bg-white bg-opacity-6 rounded-lg">
+            <p id="activeReferrals" class="text-2xl font-bold">0</p><p class="small">সক্রিয় রেফারেল</p>
+          </div>
+          <div class="p-3 bg-white bg-opacity-6 rounded-lg">
+            <p id="referralEarnings" class="text-2xl font-bold">0.00 ৳</p><p class="small">রেফারেল আয়</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="p-4 text-center small opacity-70">Samir Network © 2025 - সকল অধিকার সংরক্ষিত</footer>
+
+  <!-- Ad Modal -->
+  <div id="adModal" class="ad-modal hidden" aria-hidden="true">
+    <div class="ad-content">
+      <div class="ad-timer" id="adTimer" style="position:absolute;right:12px;top:12px;background:#6a11cb;color:#fff;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;">10</div>
+      <h3 class="text-xl font-bold text-center mb-4">বিজ্ঞাপন দেখছেন</h3>
+      <div id="adContainer" style="margin-bottom:12px;">
+        <div style="height:220px;display:flex;align-items:center;justify-content:center;background:#f3f4f6;border-radius:12px;color:#9ca3af;">বিজ্ঞাপন লোড হচ্ছে...</div>
+      </div>
+      <div class="progress-bar mb-3"><div id="progressFill" class="progress-fill"></div></div>
+      <p class="text-center small mb-3">বিজ্ঞাপন শেষ হলে স্বয়ংক্রিয়ভাবে পুরস্কার পেয়ে যাবেন</p>
+      <button id="closeAd" class="p-3 w-full bg-red-500 text-white rounded-lg">বিজ্ঞাপন বন্ধ করুন</button>
+    </div>
+  </div>
+
+  <!-- Admin Modal -->
+  <div id="adminModal" class="hidden" aria-hidden="true">
+    <div class="modal-backdrop">
+      <div class="modal-admin">
+        <!-- Login view -->
+        <div id="adminLoginView">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="text-lg font-bold">Admin Login</h2>
+            <button id="closeAdmin" class="small">✖ Close</button>
+          </div>
+          <div class="grid gap-3">
+            <label class="small">Username</label>
+            <input id="adminUser" class="input" placeholder="Username">
+            <label class="small">Password</label>
+            <input id="adminPass" type="password" class="input" placeholder="Password">
+            <div class="flex gap-2">
+              <button id="adminLoginBtn" class="btn-3d">Login</button>
+              <button id="adminCancel" class="btn-3d" style="background:#ef4444">Cancel</button>
+            </div>
+            <p class="small">Use provided admin credentials.</p>
+          </div>
+        </div>
+
+        <!-- Panel view -->
+        <div id="adminPanelView" class="hidden">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-bold">Admin Panel</h2>
+            <div class="flex gap-2">
+              <button id="downloadUsers" class="btn-3d small">Download users.json</button>
+              <button id="adminLogout" class="btn-3d small" style="background:#ef4444">Logout</button>
+            </div>
+          </div>
+
+          <div class="grid md:grid-cols-3 gap-4">
+            <!-- Users -->
+            <div class="card-3d p-4">
+              <h3 class="font-bold mb-2">Users</h3>
+              <input id="userSearch" class="input mb-2" placeholder="Search id / username / name">
+              <div id="usersList" style="max-height:320px;overflow:auto;" class="small">Loading users...</div>
+            </div>
+
+            <!-- Ads Management -->
+            <div class="card-3d p-4">
+              <h3 class="font-bold mb-2">Ads / Tasks</h3>
+              <label class="small">Title</label>
+              <input id="newAdTitle" class="input mb-2" placeholder="Ad title">
+              <label class="small">Ad Code (script / iframe / html)</label>
+              <textarea id="newAdCode" class="input mb-2" placeholder='<script src="//libtl.com/sdk.js" data-zone="12345"></script>' rows="4"></textarea>
+              <label class="small">Reward (৳)</label>
+              <input id="newAdReward" class="input mb-2" placeholder="e.g., 0.10">
+              <div class="flex gap-2 mb-3">
+                <button id="addAdBtn" class="btn-3d small">Add Ad</button>
+                <button id="clearAdsBtn" class="btn-3d small" style="background:#ef4444">Clear Ads</button>
+              </div>
+              <div class="small" id="adsListAdmin">Loading ads...</div>
+            </div>
+
+            <!-- Withdraw Requests & Zone -->
+            <div class="card-3d p-4">
+              <h3 class="font-bold mb-2">Withdraw Requests</h3>
+              <div id="withdrawRequestsList" style="max-height:220px;overflow:auto;" class="small">Loading...</div>
+
+              <div class="mt-4">
+                <label class="small">Zone ID</label>
+                <input id="zoneIdInput" class="input mb-2" placeholder="Zone ID">
+                <button id="saveZoneBtn" class="btn-3d small">Save Zone</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-3 small">Admin actions saved to server if server APIs available; otherwise localStorage is used.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Font Awesome JS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js" crossorigin="anonymous"></script>
+
+  <!-- App Script -->
+  <script>
+    /*************************************************************************
+     * Final index.html (Telegram version)
+     * - Preserves original design
+     * - 10-second ad reward
+     * - Admin: Add Ad (code+reward), Withdraw Requests, Users list
+     * - LocalStorage primary; attempts server save if endpoints exist
+     *************************************************************************/
+
+    // Admin creds (client-check for quick access)
+    const ADMIN_USERNAME = "samirspace007";
+    const ADMIN_PASSWORD = "Samir2025?";
+
+    // LS keys
+    const LS_USERS = 'es_users_v2';
+    const LS_ADS = 'es_ads_v2';
+    const LS_ZONE = 'es_zone_v2';
+    const LS_WITHDRAWS = 'es_withdraws_v2';
+
+    // defaults
+    const DEFAULT_ADS = [
+      { title: "মোবাইল অ্যাপ", code: "<div style='padding:12px;'>Demo Ad - Mobile App</div>", reward: 0.10 },
+      { title: "শপিং", code: "<div style='padding:12px;'>Demo Ad - Shopping</div>", reward: 0.15 },
+      { title: "গেম", code: "<div style='padding:12px;'>Demo Ad - Game</div>", reward: 0.12 },
+      { title: "সেবা", code: "<div style='padding:12px;'>Demo Ad - Service</div>", reward: 0.20 }
+    ];
+
+    // helper: LS get/set with fallback
+    function lsGet(key, fallback) {
+      try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
+    }
+    function lsSet(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
+
+    // init defaults
+    if (!lsGet(LS_ADS, null)) lsSet(LS_ADS, DEFAULT_ADS);
+    if (!lsGet(LS_ZONE, null)) lsSet(LS_ZONE, "10139746");
+    if (!lsGet(LS_USERS, null)) lsSet(LS_USERS, {}); // keyed by user id
+    if (!lsGet(LS_WITHDRAWS, null)) lsSet(LS_WITHDRAWS, []);
+
+    // utility: try server save (non-blocking)
+    async function tryServerSave(url, payload) {
+      try {
+        const res = await fetch(url, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+        return await res.json();
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // run on DOM ready
+    document.addEventListener('DOMContentLoaded', () => {
+      // user detection (Telegram)
+      let user = { id: 'guest', name: 'Guest', username: 'guest', photo: 'https://via.placeholder.com/50', balance:0, totalAds:0, adsWatched:0, tasks:0, totalReferrals:0, activeReferrals:0, referralEarnings:0 };
+
+      if (window.Telegram?.WebApp?.initDataUnsafe?.user) {
+        const tg = window.Telegram.WebApp.initDataUnsafe.user;
+        user.id = tg.id.toString();
+        user.name = tg.first_name + (tg.last_name ? ' ' + tg.last_name : '');
+        user.username = tg.username || 'guest';
+        user.photo = tg.photo_url || user.photo;
+      }
+
+      // load saved user if exists
+      const usersLS = lsGet(LS_USERS, {});
+      if (usersLS[user.id]) {
+        user = usersLS[user.id];
+      } else {
+        usersLS[user.id] = user;
+        lsSet(LS_USERS, usersLS);
+      }
+
+      // render profile
+      document.getElementById('userName').innerText = user.name;
+      document.getElementById('userUsername').innerText = '@' + user.username;
+      document.getElementById('userPhoto').src = user.photo;
+      updateUI();
+
+      // render top zone
+      document.getElementById('topZone').innerText = lsGet(LS_ZONE, "10139746");
+
+      // render ads list
+      renderAds();
+
+      // watch ad main button (opens modal and plays first ad)
+      document.getElementById('watchAd').addEventListener('click', () => {
+        // show first ad for simplicity
+        const ads = lsGet(LS_ADS, []);
+        if (!ads.length) return alert('No ads available');
+        showAdModal(0);
+      });
+
+      // ad-grid click delegation
+      document.getElementById('adsGrid').addEventListener('click', (e) => {
+        const el = e.target.closest('.ad-item');
+        if (!el) return;
+        const idx = el.getAttribute('data-ad-id');
+        showAdModal(parseInt(idx,10));
+      });
+
+      // individual "start" buttons
+      document.querySelectorAll('.watch-ad-btn').forEach(btn => btn.addEventListener('click', () => {
+        const ads = lsGet(LS_ADS, []); if (!ads.length) return alert('No ads'); showAdModal(0);
+      }));
+
+      // close ad
+      document.getElementById('closeAd').addEventListener('click', () => {
+        const modal = document.getElementById('adModal');
+        const countdown = modal.dataset.countdown;
+        if (countdown) clearInterval(countdown);
+        modal.classList.add('hidden');
+        document.getElementById('progressFill').style.width = '0%';
+      });
+
+      // copy referral
+      document.getElementById('copyLink').addEventListener('click', () => {
+        const link = document.getElementById('referralLink').innerText;
+        navigator.clipboard.writeText(link); alert('রেফারেল লিংক কপি করা হয়েছে!');
+      });
+
+      // Tabs
+      document.querySelectorAll('.tab').forEach(tab => {
+        tab.addEventListener('click', function() {
+          document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+          this.classList.add('active');
+          document.querySelectorAll('.tab-content').forEach(c=>c.classList.add('hidden'));
+          document.getElementById(this.getAttribute('data-tab')+'-tab').classList.remove('hidden');
+        });
+      });
+
+      // Withdraw request
+      document.getElementById('requestWithdraw').addEventListener('click', () => {
+        const amount = parseFloat(document.getElementById('withdrawAmount').value);
+        const method = document.getElementById('withdrawMethod').value;
+        if (isNaN(amount) || amount < 10) return alert('ন্যূনতম উত্তোলন ১০.০০ ৳');
+        if ((parseFloat(user.balance) || 0) < amount) return alert('আপনার ব্যালেন্স পর্যাপ্ত নয়');
+        // reserve funds (subtract immediately to avoid double-requests)
+        user.balance = (parseFloat(user.balance) || 0) - amount;
+        updateAndSaveUser(user);
+        // create withdraw request
+        const reqs = lsGet(LS_WITHDRAWS, []);
+        const r = { id: 'wr_'+Date.now(), userId: user.id, name: user.name, username: user.username, amount: amount, method: method, status: 'pending', createdAt: new Date().toISOString() };
+        reqs.unshift(r);
+        lsSet(LS_WITHDRAWS, reqs);
+        // try server notify
+        tryServerSave('admin_actions.php', { action:'new_withdraw_request', adminUser: ADMIN_USERNAME, adminPass: ADMIN_PASSWORD, request: r });
+        alert('উত্তোলন অনুরোধ পাঠানো হয়েছে — Admin এ দেখুন');
+        // update withdraw UI
+        document.getElementById('withdrawAmount').value = '';
+        updateUI();
+      });
+
+      // Admin modal handlers
+      const adminModal = document.getElementById('adminModal');
+      document.getElementById('adminBtn').addEventListener('click', () => adminModal.classList.remove('hidden'));
+      document.getElementById('closeAdmin').addEventListener('click', () => adminModal.classList.add('hidden'));
+      document.getElementById('adminCancel').addEventListener('click', () => adminModal.classList.add('hidden'));
+
+      // Admin login
+      document.getElementById('adminLoginBtn').addEventListener('click', async () => {
+        const u = document.getElementById('adminUser').value.trim();
+        const p = document.getElementById('adminPass').value;
+        if (u === ADMIN_USERNAME && p === ADMIN_PASSWORD) {
+          document.getElementById('adminLoginView').classList.add('hidden');
+          document.getElementById('adminPanelView').classList.remove('hidden');
+          await loadAdminPanel();
+        } else alert('Invalid admin credentials');
+      });
+
+      // admin logout
+      document.getElementById('adminLogout').addEventListener('click', () => {
+        document.getElementById('adminPanelView').classList.add('hidden');
+        document.getElementById('adminLoginView').classList.remove('hidden');
+        document.getElementById('adminUser').value = '';
+        document.getElementById('adminPass').value = '';
+      });
+
+      // download users
+      document.getElementById('downloadUsers').addEventListener('click', () => {
+        const users = lsGet(LS_USERS, {});
+        const blob = new Blob([JSON.stringify(users, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'users.json'; a.click(); URL.revokeObjectURL(url);
+      });
+
+      // Save zone
+      document.getElementById('saveZoneBtn').addEventListener('click', () => {
+        const z = document.getElementById('zoneIdInput').value.trim();
+        if (!z) return alert('Zone ID দিন');
+        lsSet(LS_ZONE, z);
+        document.getElementById('topZone').innerText = z;
+        // try server save
+        tryServerSave('admin_actions.php', { action:'set_zone', adminUser: ADMIN_USERNAME, adminPass: ADMIN_PASSWORD, zoneId: z });
+        alert('Zone saved');
+      });
+
+      // Add Ad
+      document.getElementById('addAdBtn').addEventListener('click', async () => {
+        const title = document.getElementById('newAdTitle').value.trim();
+        const code = document.getElementById('newAdCode').value.trim();
+        const reward = parseFloat(document.getElementById('newAdReward').value);
+        if (!title || !code || isNaN(reward)) return alert('সবগুলো ফিল্ড পূরণ করুন');
+        const ads = lsGet(LS_ADS, []);
+        ads.unshift({ title, code, reward: parseFloat(reward) });
+        lsSet(LS_ADS, ads);
+        renderAds();
+        await loadAdminPanel(); // refresh admin lists
+        // try server add
+        tryServerSave('admin_actions.php', { action:'add_ad', adminUser: ADMIN_USERNAME, adminPass: ADMIN_PASSWORD, ad: { title, code, reward } });
+        document.getElementById('newAdTitle').value = '';
+        document.getElementById('newAdCode').value = '';
+        document.getElementById('newAdReward').value = '';
+        alert('Ad added');
+      });
+
+      // Clear Ads
+      document.getElementById('clearAdsBtn').addEventListener('click', () => {
+        if (!confirm('সব ads মুছে ফেলতে চান?')) return;
+        lsSet(LS_ADS, []);
+        renderAds();
+        loadAdminPanel();
+      });
+
+      // Update user balance (admin)
+      document.getElementById('usersList').addEventListener('click', (e) => {
+        const btn = e.target.closest('.selectUserBtn');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const users = lsGet(LS_USERS, {});
+        const u = users[id];
+        document.getElementById('selUserId')?.remove?.();
+        // set selection fields (we will use prompt for quick)
+        const newBal = prompt('Enter new balance for user '+id, (u.balance||0));
+        if (newBal !== null) {
+          u.balance = parseFloat(newBal) || 0;
+          users[id] = u; lsSet(LS_USERS, users);
+          // try server update
+          tryServerSave('admin_actions.php', { action:'update_user_balance', adminUser: ADMIN_USERNAME, adminPass: ADMIN_PASSWORD, userId: id, balance: u.balance });
+          loadAdminPanel();
+          alert('Balance updated');
+        }
+      });
+
+      // Approve / Reject withdraw click delegation (inside loadAdminPanel we set handlers)
+      // implemented inside loadAdminPanel()
+
+      // initial UI update
+      function updateUI() {
+        document.getElementById('balance').innerText = (user.balance || 0).toFixed(2) + ' ৳';
+        document.getElementById('withdrawBalance').innerText = (user.balance || 0).toFixed(2) + ' ৳';
+        document.getElementById('totalAds').innerText = (user.totalAds || 0);
+        document.getElementById('adsWatched').innerText = (user.adsWatched || 0);
+        document.getElementById('tasks').innerText = (user.tasks || 0);
+        document.getElementById('totalReferrals').innerText = (user.totalReferrals || 0);
+        document.getElementById('activeReferrals').innerText = (user.activeReferrals || 0);
+        document.getElementById('referralEarnings').innerText = (user.referralEarnings || 0).toFixed(2) + ' ৳';
+      }
+
+      // save user locally and try server
+      function updateAndSaveUser(u) {
+        const users = lsGet(LS_USERS, {});
+        users[u.id] = u;
+        lsSet(LS_USERS, users);
+        // attempt server save (non-blocking)
+        tryServerSave('save_user.php', u).then(res => {
+          // optional: handle server response
+        });
+        updateUI();
+      }
+
+      // render ads to UI grid
+      function renderAds() {
+        const ads = lsGet(LS_ADS, []);
+        const container = document.getElementById('adsGrid');
+        container.innerHTML = '';
+        if (!ads || ads.length === 0) {
+          container.innerHTML = '<div class="ad-item">No ads</div>';
+          return;
+        }
+        ads.forEach((a,i) => {
+          const el = document.createElement('div');
+          el.className = 'ad-item';
+          el.setAttribute('data-ad-id', i);
+          el.innerHTML = `<div style="font-weight:600;margin-bottom:6px">${a.title}</div>
+                          <div style="opacity:.9;margin-bottom:8px">+${parseFloat(a.reward).toFixed(2)} ৳</div>
+                          <div class="small">Tap to view</div>`;
+          container.appendChild(el);
+        });
+      }
+
+      // show ad modal for ad index
+      function showAdModal(adIndex = 0) {
+        const ads = lsGet(LS_ADS, []);
+        const ad = ads[adIndex];
+        if (!ad) return alert('Ad not found');
+        const modal = document.getElementById('adModal');
+        const timerEl = document.getElementById('adTimer');
+        const progressFill = document.getElementById('progressFill');
+        const adContainer = document.getElementById('adContainer');
+        modal.classList.remove('hidden');
+
+        // load ad content into container safely
+        adContainer.innerHTML = '<div style="height:220px;display:flex;align-items:center;justify-content:center;">Loading ad...</div>';
+        // inject HTML, then execute any <script> tags inside code
+        setTimeout(() => {
+          // clear then insert
+          adContainer.innerHTML = ad.code || `<div style="padding:12px;">${ad.title}</div>`;
+          // execute scripts inside inserted HTML
+          const scripts = adContainer.querySelectorAll('script');
+          scripts.forEach(s => {
+            const newScript = document.createElement('script');
+            if (s.src) {
+              newScript.src = s.src;
+            } else {
+              newScript.textContent = s.textContent;
+            }
+            document.body.appendChild(newScript);
+            // remove after load for cleanliness (if src)
+            if (s.src) newScript.onload = () => newScript.remove();
+          });
+        }, 150); // minimal delay for faster UX
+
+        // countdown 10 seconds
+        const duration = 10;
+        let timeLeft = duration;
+        timerEl.innerText = timeLeft;
+        progressFill.style.width = '0%';
+
+        const countdown = setInterval(() => {
+          timeLeft--;
+          timerEl.innerText = timeLeft;
+          const progress = ((duration - timeLeft) / duration) * 100;
+          progressFill.style.width = progress + '%';
+          if (timeLeft <= 0) {
+            clearInterval(countdown);
+            finishAdReward(ad);
+          }
+        }, 1000);
+
+        modal.dataset.countdown = countdown;
+      }
+
+      // grant reward after ad finishes
+      function finishAdReward(ad) {
+        // update user
+        const reward = parseFloat(ad.reward) || 0.10;
+        user.balance = (parseFloat(user.balance) || 0) + reward;
+        user.totalAds = (user.totalAds || 0) + 1;
+        user.adsWatched = (user.adsWatched || 0) + 1;
+        updateAndSaveUser(user);
+        // try server save
+        tryServerSave('save_user.php', user);
+        // close modal
+        document.getElementById('adModal').classList.add('hidden');
+        document.getElementById('progressFill').style.width = '0%';
+        // show reward
+        document.getElementById('rewardAmount').innerText = `আপনি ${reward.toFixed(2)} ৳ উপার্জন করেছেন`;
+        const box = document.getElementById('rewardAnimation'); box.style.display = 'block';
+        setTimeout(()=>box.style.display='none', 2200);
+        updateUI();
+      }
+
+      // Admin panel loader
+      async function loadAdminPanel() {
+        // try server fetch; fallback to LS
+        let serverUsers = null, serverAds = null, serverZone = null, serverWithdraws = null;
+        try {
+          const ru = await tryServerSave('admin_actions.php', { action:'get_users', adminUser: ADMIN_USERNAME, adminPass: ADMIN_PASSWORD });
+          if (ru && ru.status === 'success') serverUsers = ru.users;
+        } catch {}
+        try {
+          const ra = await tryServerSave('admin_actions.php', { action:'get_ads', adminUser: ADMIN_USERNAME, adminPass: ADMIN_PASSWORD });
+          if (ra && ra.status === 'success') serverAds = ra.ads;
+        } catch {}
+        try {
+          const rz = await tryServerSave('admin_actions.php', { action:'get_zone', adminUser: ADMIN_USERNAME, adminPass: ADMIN_PASSWORD });
+          if (rz && rz.status === 'success') serverZone = rz.zoneId;
+        } catch {}
+        try {
+          // custom action to get withdraws if server supports
+          const rw = await tryServerSave('admin_actions.php', { action:'get_withdraws', adminUser: ADMIN_USERNAME, adminPass: ADMIN_PASSWORD });
+          if (rw && rw.status === 'success') serverWithdraws = rw.withdraws;
+        } catch {}
+
+        const users = serverUsers || lsGet(LS_USERS, {});
+        const ads = serverAds || lsGet(LS_ADS, []);
+        const zone = serverZone || lsGet(LS_ZONE, '10139746');
+        const withdraws = serverWithdraws || lsGet(LS_WITHDRAWS, []);
+
+        // render users
+        const usersList = document.getElementById('usersList');
+        if (!users || Object.keys(users).length === 0) usersList.innerHTML = '<div class="small">No users</div>';
+        else {
+          usersList.innerHTML = Object.keys(users).map(id => {
+            const u = users[id];
+            return `<div style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.04);display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-weight:600">${u.name || 'User'}</div>
+                <div class="small">${u.username ? '@'+u.username : ''} • id:${id}</div>
+              </div>
+              <div style="text-align:right">
+                <div class="small">Balance: ${(u.balance||0).toFixed(2)} ৳</div>
+                <button class="btn-3d small selectUserBtn mt-2" data-id="${id}">Edit</button>
+              </div>
+            </div>`;
+          }).join('');
+          // attach handlers
+          document.querySelectorAll('.selectUserBtn').forEach(b => b.addEventListener('click', () => {
+            const id = b.dataset.id;
+            const u = users[id];
+            const newBal = prompt('Set new balance for '+(u.name||id), (u.balance||0));
+            if (newBal !== null) {
+              u.balance = parseFloat(newBal) || 0;
+              users[id] = u;
+              lsSet(LS_USERS, users);
+              tryServerSave('admin_actions.php', { action:'update_user_balance', adminUser: ADMIN_USERNAME, adminPass: ADMIN_PASSWORD, userId: id, balance: u.balance });
+              loadAdminPanel();
+              alert('Balance updated');
+            }
+          }));
+        }
+
+        // render ads in admin
+        const adsListAdmin = document.getElementById('adsListAdmin');
+        if (!ads || ads.length === 0) adsListAdmin.innerHTML = '<div class="small">No ads</div>';
+        else {
+          adsListAdmin.innerHTML = ads.map((a,i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.03);">
+            <div><strong>${i+1}.</strong> ${a.title} <div class="small">+${parseFloat(a.reward).toFixed(2)} ৳</div></div>
+            <div><button class="btn-3d small delAdBtn" data-i="${i}">Delete</button></div>
+          </div>`).join('');
+          document.querySelectorAll('.delAdBtn').forEach(btn => btn.addEventListener('click', async (e) => {
+            const idx = parseInt(e.currentTarget.dataset.i);
+            if (!confirm('Delete ad #' + (idx+1) + '?')) return;
+            const adsLs = lsGet(LS_ADS, []); adsLs.splice(idx,1); lsSet(LS_ADS, adsLs);
+            renderAds();
+            loadAdminPanel();
+            // try server delete
+            tryServerSave('admin_actions.php', { action:'delete_ad', adminUser: ADMIN_USERNAME, adminPass: ADMIN_PASSWORD, index: idx });
+            alert('Deleted');
+          }));
+        }
+
+        // render withdraw requests
+        const wrListEl = document.getElementById('withdrawRequestsList');
+        if (!withdraws || withdraws.length === 0) wrListEl.innerHTML = '<div class="small">No withdraw requests</div>';
+        else {
+          wrListEl.innerHTML = withdraws.map(w => {
+            return `<div style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.04);">
+              <div style="font-weight:600">${w.name || w.userId} <span class="small">(${w.username ? '@'+w.username : ''})</span></div>
+              <div class="small">Amount: ${w.amount.toFixed(2)} ৳ • Method: ${w.method} • Status: ${w.status}</div>
+              <div style="margin-top:6px;">
+                ${w.status === 'pending' ? `<button class="btn-3d small approveWr" data-id="${w.id}">Approve</button><button class="btn-3d small" style="background:#ef4444;margin-left:6px" data-id="${w.id}" id="reject_${w.id}">Reject</button>` : `<span class="small">(${w.status})</span>`}
+              </div>
+            </div>`;
+          }).join('');
+
+          // attach approve/reject
+          wrListEl.querySelectorAll('.approveWr').forEach(btn => btn.addEventListener('click', async (e) => {
+            const wid = e.currentTarget.dataset.id;
+            const all = lsGet(LS_WITHDRAWS, []);
+            const idx = all.findIndex(x=>x.id===wid); if (idx===-1) return alert('Not found');
+            all[idx].status = 'approved';
+            lsSet(LS_WITHDRAWS, all);
+            // try notify server
+            tryServerSave('admin_actions.php', { action:'approve_withdraw', adminUser: ADMIN_USERNAME, adminPass: ADMIN_PASSWORD, withdrawId: wid });
+            alert('Withdraw approved');
+            loadAdminPanel();
+          }));
+          wrListEl.querySelectorAll('[id^="reject_"]').forEach(btn => btn.addEventListener('click', (e) => {
+            const wid = e.currentTarget.id.replace('reject_','');
+            const all = lsGet(LS_WITHDRAWS, []);
+            const idx = all.findIndex(x=>x.id===wid); if (idx===-1) return alert('Not found');
+            // refund amount to user
+            const users = lsGet(LS_USERS, {});
+            const uid = all[idx].userId;
+            if (users[uid]) {
+              users[uid].balance = (parseFloat(users[uid].balance) || 0) + parseFloat(all[idx].amount);
+              lsSet(LS_USERS, users);
+            }
+            all[idx].status = 'rejected';
+            lsSet(LS_WITHDRAWS, all);
+            tryServerSave('admin_actions.php', { action:'reject_withdraw', adminUser: ADMIN_USERNAME, adminPass: ADMIN_PASSWORD, withdrawId: wid });
+            alert('Withdraw rejected and amount refunded');
+            loadAdminPanel();
+          }));
+        }
+
+        // set zone input
+        document.getElementById('zoneIdInput').value = zone;
+      } // end loadAdminPanel
+
+      // small helper to show logs (fast)
+      console.log('MiniApp initialized for user', user.id);
+    }); // DOMContentLoaded end
+
+  </script>
+</body>
+</html>
